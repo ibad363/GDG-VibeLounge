@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIBIA Analytics — Resumable File Upload</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Login View -->
+  <main id="login-view" class="auth-wrapper">
+    <section class="auth-card">
+      <div class="brand-header">
+        <div class="brand-mark">S</div>
+        <div>
+          <h1>SIBIA File Portal</h1>
+          <p class="subtitle">Resumable Chunked CSV Uploader</p>
+        </div>
+      </div>
+
+      <form id="login-form" class="auth-form">
+        <div class="field">
+          <label for="email">Email Address</label>
+          <input id="email" type="email" required placeholder="demo@sibia.com" autocomplete="username" />
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" type="password" required placeholder="••••••••" autocomplete="current-password" />
+        </div>
+        <p id="login-error" class="error-text hidden"></p>
+        <button type="submit" class="btn btn-primary btn-full">Sign In</button>
+      </form>
+
+      <div class="demo-creds">
+        <span class="demo-label">Demo Credentials (click to fill):</span>
+        <div class="demo-buttons">
+          <button type="button" class="btn btn-ghost btn-sm" data-email="demo@sibia.com" data-pass="sibia123">
+            demo@sibia.com / sibia123
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" data-email="admin@sibia.com" data-pass="admin123">
+            admin@sibia.com / admin123
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Dashboard View -->
+  <div id="app-view" class="hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand-inline">
+          <div class="brand-mark sm">S</div>
+          <div>
+            <strong>SIBIA File Portal</strong>
+            <span class="badge badge-neutral">Resumable Upload + Article Word Cloud</span>
+          </div>
+        </div>
+        <nav class="nav-tabs" aria-label="Workspace Views">
+          <button id="tab-upload" class="nav-tab active" type="button">Upload &amp; Resume</button>
+          <button id="tab-wordcloud" class="nav-tab" type="button">Article Word Cloud</button>
+        </nav>
+        <div class="user-controls">
+          <span id="user-badge" class="user-info"></span>
+          <button id="logout-btn" class="btn btn-ghost btn-sm">Sign Out</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <div id="upload-view" class="grid-layout">
+        <!-- Left Column: Uploader & Active Transfer -->
+        <div class="col-main">
+          <section class="card">
+            <div class="card-header">
+              <h2>1. Select or Generate CSV</h2>
+              <div class="btn-group">
+                <button id="generate-articles-btn" class="btn btn-secondary btn-sm">
+                  Sample Articles CSV (30)
+                </button>
+                <button id="generate-csv-btn" class="btn btn-secondary btn-sm">
+                  Sample Large CSV (~12 MB)
+                </button>
+              </div>
+            </div>
+
+            <div id="dropzone" class="dropzone" tabindex="0">
+              <input id="file-input" type="file" accept=".csv,text/csv,*/*" class="hidden" />
+              <div class="dropzone-content">
+                <p class="dropzone-title">Drop a CSV file here or <span class="link-text">browse</span></p>
+                <p class="dropzone-hint">Supports automatic resume across network drops, pauses, browser refreshes, and server restarts.</p>
+              </div>
+            </div>
+
+            <div class="upload-options">
+              <label class="option-item">
+                <span>Chunk Size</span>
+                <select id="chunk-size-select">
+                  <option value="262144">256 KB</option>
+                  <option value="524288" selected>512 KB</option>
+                  <option value="1048576">1 MB</option>
+                </select>
+              </label>
+              <label class="option-item checkbox-item">
+                <input id="throttle-toggle" type="checkbox" checked />
+                <span>Simulate Network Latency (180ms/chunk) for easy interruption testing</span>
+              </label>
+            </div>
+          </section>
+
+          <!-- Active Transfer Card -->
+          <section id="active-transfer-card" class="card hidden">
+            <div class="card-header">
+              <div>
+                <h2 id="active-filename">filename.csv</h2>
+                <p id="active-meta" class="mono muted-text"></p>
+              </div>
+              <span id="active-status-badge" class="badge badge-info">Ready</span>
+            </div>
+
+            <div class="progress-section">
+              <div class="progress-stats">
+                <span id="progress-percent" class="mono strong">0.0%</span>
+                <span id="progress-bytes" class="mono muted-text">0 B / 0 B</span>
+                <span id="progress-speed" class="mono muted-text"></span>
+              </div>
+              <div class="progress-track">
+                <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div class="chunk-map-section">
+              <div class="chunk-map-header">
+                <span class="muted-text">Server Chunk State</span>
+                <span id="chunk-count-label" class="mono muted-text">0 / 0 chunks</span>
+              </div>
+              <div id="chunk-grid" class="chunk-grid"></div>
+            </div>
+
+            <div class="transfer-actions">
+              <button id="start-resume-btn" class="btn btn-primary">Start Upload</button>
+              <button id="pause-btn" class="btn btn-warning hidden">Pause</button>
+              <button id="drop-btn" class="btn btn-danger hidden">Simulate Network Drop</button>
+              <button id="cancel-btn" class="btn btn-ghost">Discard</button>
+            </div>
+
+            <div class="log-section">
+              <div class="log-header">
+                <span>Protocol Event Log</span>
+                <button id="clear-log-btn" class="btn btn-ghost btn-xs">Clear</button>
+              </div>
+              <div id="protocol-log" class="protocol-log mono"></div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Right Column: Server State & History -->
+        <aside class="col-side">
+          <section class="card">
+            <div class="card-header">
+              <h2>Server Upload State</h2>
+              <button id="refresh-list-btn" class="btn btn-ghost btn-sm">Refresh</button>
+            </div>
+            <p class="muted-text small-note">
+              Interrupted uploads remain saved on the server. Re-select the same file or click Resume to continue from the last saved byte.
+            </p>
+            <div id="uploads-list" class="uploads-list"></div>
+          </section>
+        </aside>
+      </div>
+
+      <!-- Word Cloud & Article Explorer View -->
+      <div id="wordcloud-view" class="hidden">
+        <section class="card wc-toolbar-card">
+          <div class="wc-toolbar">
+            <div class="wc-toolbar-left">
+              <h2>Article Keyword Extraction &amp; Word Cloud</h2>
+              <p id="wc-summary" class="muted-text">Select a completed CSV from Server Upload State or pick one below.</p>
+            </div>
+            <div class="wc-controls">
+              <label class="wc-control">
+                <span>Dataset</span>
+                <select id="wc-dataset-select"></select>
+              </label>
+              <label class="wc-control">
+                <span>Title Column</span>
+                <select id="wc-title-col"></select>
+              </label>
+              <label class="wc-control">
+                <span>Content Column</span>
+                <select id="wc-content-col"></select>
+              </label>
+              <label class="wc-control">
+                <span>Keywords / Article</span>
+                <select id="wc-kpa-select">
+                  <option value="5">5</option>
+                  <option value="8" selected>8</option>
+                  <option value="12">12</option>
+                </select>
+              </label>
+              <label class="wc-control">
+                <span>Cloud Words</span>
+                <select id="wc-topwords-select">
+                  <option value="30">30</option>
+                  <option value="60" selected>60</option>
+                  <option value="100">100</option>
+                </select>
+              </label>
+              <button id="wc-analyze-btn" class="btn btn-primary btn-sm">Re-Analyze</button>
+            </div>
+          </div>
+        </section>
+
+        <div class="wc-grid">
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h3>Interactive Word Cloud</h3>
+                <p class="muted-text small-note">Click any keyword to view articles containing that keyword. Size reflects TF-IDF relevance.</p>
+              </div>
+              <button id="wc-clear-filter-btn" class="btn btn-ghost btn-sm hidden">Clear Selection</button>
+            </div>
+            <div id="wordcloud-canvas" class="wordcloud-canvas">
+              <p class="muted-text">No dataset analyzed yet. Upload a CSV of articles and click "Analyze &amp; Word Cloud".</p>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h3 id="articles-panel-title">Articles</h3>
+                <p id="articles-panel-sub" class="muted-text small-note">Click a word in the cloud to filter matching articles.</p>
+              </div>
+            </div>
+            <div id="articles-list" class="articles-list"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- CSV Preview Modal -->
+  <div id="preview-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" id="modal-backdrop"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h3 id="preview-title">CSV Preview</h3>
+          <p id="preview-meta" class="mono muted-text"></p>
+        </div>
+        <button id="close-modal-btn" class="btn btn-ghost btn-sm">Close</button>
+      </div>
+      <div class="modal-body">
+        <div id="preview-table-wrap" class="table-wrap"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

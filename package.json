@@ -1,0 +1,16 @@
+{
+  "name": "sibia-resumable-uploader",
+  "version": "1.0.0",
+  "description": "Resumable chunked CSV/file upload web application with authentication and persistent server state",
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "firebase-functions": "^6.0.0"
+  }
+}
